@@ -34,6 +34,7 @@ class ControllerTest(unittest.TestCase):
         ):
             mock.start()
             self.addCleanup(mock.stop)
+        c.save(c.CFG / "settings.json", {"auto": True})
         self.a = {"name": "DP-1", "video": "/video/red.mp4"}
         self.b = {"name": "DP-2", "video": "/video/blue.mp4"}
 
@@ -46,6 +47,15 @@ class ControllerTest(unittest.TestCase):
 
     def sync(self, *screens):
         return c.run(["sync", json.dumps(screens)])
+
+    def test_install_previews_until_user_applies(self):
+        (c.CFG / "settings.json").unlink()
+        preview = self.sync(self.a)
+        self.assertTrue(preview["colors"])
+        self.assertFalse(preview["settings"]["auto"])
+        c.theme.apply.assert_not_called()
+        c.run(["apply"])
+        c.theme.apply.assert_called_once()
 
     def test_switch_cache_profile_and_rollback(self):
         first = self.sync(self.a)

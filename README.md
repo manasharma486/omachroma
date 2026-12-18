@@ -1,6 +1,27 @@
-# Omachroma
+# Omachroma for Motion Wallpaper
 
-Omachroma is a local Omarchy shell companion for Motion Wallpaper. Select a video in Motion Wallpaper, then open the palette icon beside it. By default, Omachroma builds a dark AMOLED theme once per video. The original theme is saved before the first switch.
+Pick a video in [Motion Wallpaper](https://github.com/28allday/Motion-Wallpaper-Omarchy). Omachroma samples its frames and builds a matching palette for your Omarchy desktop, terminal, editors and Fastfetch. All processing stays on your machine.
+
+![Omachroma showing the extracted swatches from Evening Tide in Cinematic mode](preview.webp)
+
+## Install
+
+Tested on Omarchy 4.6.1 with Quickshell and Motion Wallpaper 0.4.1. Requires Python 3.11+, FFmpeg with FFprobe, coreutils and wl-clipboard. Fastfetch is optional. No Python packages or API keys are needed.
+
+If you already use Motion Wallpaper, skip the first command.
+
+```sh
+omarchy plugin add https://github.com/28allday/Motion-Wallpaper-Omarchy.git --enable
+omarchy plugin add https://github.com/manasharma486/omachroma.git --enable
+```
+
+Start a video and click the palette icon. **New installs start in preview mode.** Choose **Apply now** for one change or **Apply automatically** to follow new clips. Applying a palette invokes Omarchy’s theme switcher, updates enabled app configurations and saves your previous theme for restoration. Review the **Sync** tab to exclude individual apps before applying.
+
+| White appearance | Color controls | App integration |
+| --- | --- | --- |
+| ![Pastel theme on a white background](docs/white.webp) | ![Color sliders and HEX overrides](docs/colors.webp) | ![Monitor, schedule and app settings](docs/sync.webp) |
+
+The screenshots show the actual plugin panel in an isolated Quickshell session using an original AI-generated sunset landscape as a demo clip.
 
 ## Use the panel
 
@@ -36,6 +57,13 @@ For the lowest overhead, leave Static selected. A new clip uses low-priority FFm
 
 ## CLI
 
+The CLI is optional. To put it on your path, run these commands once.
+
+```sh
+mkdir -p ~/.local/bin
+ln -s "$HOME/.config/omarchy/plugins/madn.omachroma/scripts/omachroma" ~/.local/bin/omachroma
+```
+
 The CLI prints JSON. Use a JSON value for booleans, numbers, arrays and color locks.
 
 ```sh
@@ -58,19 +86,11 @@ omachroma restore
 
 Use `omachroma --help` for the other commands. `omarchy-shell omachroma status` reports runtime activity and estimated playheads. `omarchy-shell omachroma refresh` requests a synchronization pass.
 
-## Installation on another Omarchy desktop
+## Update and removal
 
-Requires Omarchy 4 with Quickshell, nosignal.motion-wallpaper with the status IPC, Python 3.11+, FFmpeg, FFprobe and wl-copy. The Python code uses only the standard library. From the plugin directory installed at `~/.config/omarchy/plugins/madn.omachroma`, run the following commands. Enabling starts automatic theming when a clip is playing.
+Run `omarchy plugin update madn.omachroma` to update.
 
-```sh
-omarchy plugin validate .
-mkdir -p ~/.local/bin
-ln -s "$PWD/scripts/omachroma" ~/.local/bin/omachroma
-omarchy-shell shell rescanPlugins
-omarchy plugin enable madn.omachroma --section centerEnd --after nosignal.motion-wallpaper
-```
-
-If Motion Wallpaper is in another bar section, substitute its section. To remove the integration, first run `omachroma restore`, then `omarchy plugin disable madn.omachroma`. Remove the CLI symlink before removing the plugin directory.
+To uninstall, first click **Restore original** in the panel. Remove the optional CLI link if you created it, then run `omarchy plugin remove madn.omachroma`. This leaves Motion Wallpaper installed and preserves your saved profiles and favorites.
 
 ## Files and recovery
 
@@ -85,3 +105,7 @@ If Motion Wallpaper is in another bar section, substitute its section. To remove
 The original theme stays in its own directory. Omachroma refuses to overwrite an unmanaged or manually edited theme. A failed extraction leaves the last applied theme in place. If the panel cannot start, use `~/.config/omarchy/plugins/madn.omachroma/scripts/omachroma restore`. For manual recovery, disable the plugin and use Omarchy's picker to select the name recorded in `~/.local/state/omachroma/original-theme.json`.
 
 Run `python -B -m unittest discover -s tests` from this directory. Native switching tests use a temporary home and headless Omarchy.
+
+## License
+
+[MIT](LICENSE) · MadN. Motion Wallpaper is a separate project by Gavin Nugent.

@@ -1,17 +1,24 @@
 {
   "schemaVersion": 1,
   "id": "madn.omachroma",
-  "name": "Omachroma",
+  "name": "Omachroma for Motion Wallpaper",
   "version": "1.0.0",
   "author": "MadN",
-  "description": "Build an Omarchy theme from the videos playing in Motion Wallpaper.",
-  "kinds": ["service", "bar-widget"],
-  "entryPoints": {"service": "Service.qml", "barWidget": "BarWidget.qml"},
+  "description": "Turn a playing video into an Omarchy theme. Preview the palette, choose dark or white, and sync desktop accents as scenes change.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
   "barWidget": {
     "displayName": "Omachroma",
     "description": "Match desktop colors to your motion wallpaper.",
     "category": "Desktop",
     "defaultSection": "centerEnd",
     "allowMultiple": false
-  }
+  },
+  "license": "MIT"
 }
