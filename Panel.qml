@@ -301,6 +301,31 @@ Item {
             }
           }
         }
+        Row {
+          width: parent.width
+          spacing: panel.gap
+          Label {
+            id: appearanceLabel
+            anchors.verticalCenter: parent.verticalCenter
+            text: strings.t("Appearance")
+          }
+          Repeater {
+            model: ["auto", "dark", "white"]
+            Action {
+              required property string modelData
+              width: (parent.width - appearanceLabel.width - 3 * panel.gap) / 3
+              text: strings.t(modelData)
+              selected: (panel.prefs.appearance || "auto") === modelData
+              enabled: !panel.prefs.locked
+              onClicked: panel.set("appearance", modelData)
+            }
+          }
+        }
+        Caption {
+          visible: !!panel.prefs.locked || (!!panel.prefs.schedule && panel.prefs.appearance !== "auto")
+          text: panel.prefs.locked ? strings.t("Unlock the palette to change appearance.") :
+                strings.t("Choose Auto to resume the day and night schedule.")
+        }
         Strip { palette: panel.swatches }
         Row {
           width: parent.width

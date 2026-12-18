@@ -120,7 +120,7 @@ Item {
     id: schedule
     property int hour: new Date().getHours()
     interval: 30000
-    running: root.prefs.enabled === true && root.prefs.schedule === true
+    running: root.prefs.enabled === true && root.prefs.schedule === true && root.prefs.appearance === "auto"
     repeat: true
     onTriggered: {
       const now = new Date().getHours()

@@ -76,6 +76,22 @@ class ControllerTest(unittest.TestCase):
         c.run(["set", "sync", "static"])
         self.assertNotIn("timeline", c.read(c.STATE / "control.json"))
 
+    def test_appearance_override_and_return_to_style(self):
+        self.sync(self.a)
+        original = c.run(["set", "style", "vibrant"])["colors"]
+        white = c.run(["set", "appearance", "white"])
+        self.assertEqual(white["colors"]["background"], "#ffffff")
+        self.assertEqual(white["settings"]["style"], "vibrant")
+        self.assertEqual(self.sync(self.b)["colors"]["mode"], "light")
+        self.sync(self.a)
+        self.assertEqual(c.run(["set", "appearance", "auto"])["colors"], original)
+        c.run(["set", "schedule", "true"])
+        dark = c.run(["set", "appearance", "dark"])
+        self.assertEqual(c.scheduled(dark["settings"], 12)["appearance"], "dark")
+        self.assertEqual(dark["colors"]["mode"], "dark")
+        with self.assertRaises(ValueError):
+            c.run(["set", "appearance", "invalid"])
+
     def test_library(self):
         self.sync(self.a)
         saved = c.run(["favorite", "Coral"])["favorites"][0]

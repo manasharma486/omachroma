@@ -70,6 +70,17 @@ class ThemeTest(unittest.TestCase):
         self.assertEqual(theme.restore(), "initial")
         self.assertEqual((theme.CURRENT / "background").read_bytes(), b"fixture")
 
+    @unittest.skipUnless(shutil.which("omarchy"), "Requires installed Omarchy")
+    def test_native_appearance_switch(self):
+        self.settings["excluded"].remove("terminal")
+        for appearance, mode, bg in (("white", "light", "#ffffff"), ("dark", "dark", "#000000")):
+            palette = colors.palette(["#dd83ff"], {"style": "amoled", "appearance": appearance}, {})
+            theme.apply(palette, self.settings)
+            self.assertEqual(theme._read_colors()["mode"], mode)
+            self.assertEqual(theme._read_colors()["background"], bg)
+            for config in ("shell.toml", "kitty.conf", "neovim.lua"):
+                self.assertIn(bg, (theme.CURRENT / "theme" / config).read_text())
+
     def test_manual_theme_and_invalid_exports(self):
         self.assertEqual(theme.restore(), "initial")
         with self.assertRaises(ValueError):

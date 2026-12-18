@@ -85,6 +85,20 @@ class PaletteTests(unittest.TestCase):
         manual = colors.palette(["#444444"], dict(settings, accent="#ffaa00"), {})
         self.assertEqual(manual["accent"], "#ffaa00")
 
+    def test_white_and_dark_across_styles(self):
+        for style in "adaptive light amoled dark cinematic pastel vibrant monochrome accent".split():
+            for appearance in ("white", "dark"):
+                s = dict(style=style, appearance=appearance, locks={"background": "#333333"})
+                p = colors.palette(self.samples, s, {"background": "#abcdef"})
+                if appearance == "white":
+                    self.assertEqual(p["background"], "#ffffff")
+                    self.assertEqual(p["mode"], "light")
+                else:
+                    self.assertEqual(p["mode"], "dark")
+                    self.assertLess(colors._luminance(p["background"]), 0.1)
+                for role in ("foreground", "accent"):
+                    self.assertGreaterEqual(colors.contrast(p[role], p["background"]), 4.5)
+
     def test_blend(self):
         self.assertEqual(colors.mix(self.samples), colors.mix(self.samples[::-1]))
         self.assertNotIn(colors.mix(self.samples), self.samples)

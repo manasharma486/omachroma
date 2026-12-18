@@ -4,6 +4,8 @@ Omachroma is a local Omarchy shell companion for Motion Wallpaper. Select a vide
 
 ## Use the panel
 
+**Appearance** on the Theme tab has three choices. Auto follows the selected style and optional schedule. Dark uses a dark canvas, including pure black with AMOLED. White uses pure white with dark text. Both overrides keep wallpaper-derived accents and persist across clips. Auto restores the original style, schedule and any temporarily suspended text or background pins. Unlock a fixed palette before changing appearance. A forced appearance generates a full palette even with Accent only selected.
+
 - **Theme** shows the current clip and extracted colors. Click a swatch to choose an accent. Right-click to copy HEX or Shift + right-click for RGB. Auto accent returns to automatic selection. Regenerate cycles through ranked swatches. A manually selected accent or a locked color takes precedence.
 - **Colors** previews the generated theme and adjusts brightness, saturation, contrast and warmth. Right-click a slider to reset it. Set & lock pins one color. Explicit overrides take precedence over contrast correction.
 - **Sync** sets the source monitor, day and night hours, smooth transitions, power saving and component exclusions. The daytime palette uses Light. Night uses your dark style with lower saturation. Primary uses the first active video reported by Motion Wallpaper. Blend combines matching swatches in OKLab. If a selected monitor disconnects, the first available video takes over.
@@ -38,6 +40,9 @@ The CLI prints JSON. Use a JSON value for booleans, numbers, arrays and color lo
 
 ```sh
 omachroma status
+omachroma set appearance white
+omachroma set appearance dark
+omachroma set appearance auto
 omachroma set style cinematic
 omachroma set sync scene
 omachroma set accent '#54bde0'

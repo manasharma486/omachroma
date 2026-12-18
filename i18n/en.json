@@ -87,5 +87,10 @@
   "vibrant": "Vibrant",
   "Boot splash": "Boot splash",
   "Theme accent": "Theme accent",
-  "Grayscale clip": "Grayscale clip"
+  "Grayscale clip": "Grayscale clip",
+  "Appearance": "Appearance",
+  "Unlock the palette to change appearance.": "Unlock the palette to change appearance.",
+  "Choose Auto to resume the day and night schedule.": "Choose Auto to resume the day and night schedule.",
+  "auto": "Auto",
+  "white": "White"
 }

@@ -285,6 +285,10 @@ def palette(swatches, settings, base):
     if not swatches:
         raise ValueError("No usable wallpaper colors")
     style = settings.get("style", "adaptive")
+    appearance = settings.get("appearance", "auto")
+    # A forced canvas takes precedence over a base theme's fixed colors.
+    if appearance != "auto" and style == "accent":
+        style = "adaptive"
     # Neutral pixels are common even on vivid clips. Prefer colors that
     # actually have a hue, while keeping a grayscale source truly neutral.
     chromatic = [s for s in swatches if _lch(s)[1] >= 0.008]
@@ -310,6 +314,8 @@ def palette(swatches, settings, base):
     light = style == "light" or (
         style == "adaptive" and sum(_lab(s)[0] for s in swatches) / len(swatches) > 0.73
     )
+    if appearance != "auto":
+        light = appearance == "white"
     direction = -1 if light else 1
     bg = 0.956 if light else 0.125 if style == "cinematic" else 0.195
     bg += brightness * 0.064 - direction * strength * 0.044
@@ -318,7 +324,9 @@ def palette(swatches, settings, base):
         saturation = tint = 0
     # Keep the AMOLED canvas black without stripping the hue from text.
     ink = min(0.052, chroma * 0.35) * saturation
-    if style == "amoled":
+    if appearance == "white":
+        bg, tint = 1.0, 0
+    elif style == "amoled":
         bg = tint = 0
     fg = (0.245 if light else 0.90) + direction * strength * 0.072 + brightness * 0.026
     accent_l = (0.49 if light else 0.77) + brightness * 0.08
@@ -346,7 +354,7 @@ def palette(swatches, settings, base):
         "dark_foreground": _color(0.53 if light else 0.62, ink, hue),
         "muted": _color(0.56 if light else 0.61, ink, hue),
         "selection": _color(
-            bg + direction * (0.30 if style == "amoled" else 0.15), 0.058 * saturation, hue
+            bg + direction * (0.30 if style == "amoled" and not light else 0.15), 0.058 * saturation, hue
         ),
         "accent": accent,
     }
@@ -389,6 +397,11 @@ def palette(swatches, settings, base):
     locks = {
         k: v for k, v in settings.get("locks", {}).items() if isinstance(v, str) and HEX.fullmatch(v)
     }
+    if appearance != "auto":
+        # Temporarily suspend surface and text pins that could invert contrast.
+        for key in list(locks):
+            if key.endswith(("background", "foreground")) or key in ("color0", "color7", "color15", "selection", "muted", "color8"):
+                del locks[key]
     for i, name in enumerate(ANSI):
         if f"color{i}" in locks:
             locks.setdefault(name, locks[f"color{i}"])

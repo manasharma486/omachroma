@@ -21,6 +21,7 @@ DATA = HOME / ".local/share/omachroma"
 MOTION = HOME / ".local/state/motion-wallpaper/state.json"
 DEFAULT = dict(
     style="amoled",
+    appearance="auto",
     sync="static",
     enabled=True,
     auto=True,
@@ -74,6 +75,8 @@ def validate(k, v):
         raise ValueError("Invalid setting " + k)
     if k == "style":
         ok = v in "adaptive amoled dark light vibrant pastel monochrome accent cinematic".split()
+    elif k == "appearance":
+        ok = v in ("auto", "dark", "white")
     elif k == "sync":
         ok = v in ("static", "scene", "live")
     elif k == "monitor":
@@ -94,7 +97,7 @@ def validate(k, v):
 
 
 def scheduled(s, hour):
-    if not s["schedule"]:
+    if s["appearance"] != "auto" or not s["schedule"]:
         return s.copy()
     d, n = s["dayHour"], s["nightHour"]
     if (hour - d) % 24 < (n - d) % 24:
@@ -176,6 +179,8 @@ def run(args):
         screens = incoming
     if cmd == "set":
         key, value = arg
+        if key == "appearance" and s["locked"]:
+            raise ValueError("Unlock the current palette before changing appearance")
         try:
             value = json.loads(value)
         except json.JSONDecodeError:
