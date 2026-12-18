@@ -1,0 +1,76 @@
+# Omachroma
+
+Omachroma is a local Omarchy shell companion for Motion Wallpaper. Select a video in Motion Wallpaper, then open the palette icon beside it. By default, Omachroma builds a dark AMOLED theme once per video. The original theme is saved before the first switch.
+
+## Use the panel
+
+- **Theme** shows the current clip and extracted colors. Click a swatch to choose an accent. Right-click to copy HEX or Shift + right-click for RGB. Auto accent returns to automatic selection. Regenerate cycles through ranked swatches. A manually selected accent or a locked color takes precedence.
+- **Colors** previews the generated theme and adjusts brightness, saturation, contrast and warmth. Right-click a slider to reset it. Set & lock pins one color. Explicit overrides take precedence over contrast correction.
+- **Sync** sets the source monitor, day and night hours, smooth transitions, power saving and component exclusions. The daytime palette uses Light. Night uses your dark style with lower saturation. Primary uses the first active video reported by Motion Wallpaper. Blend combines matching swatches in OKLab. If a selected monitor disconnects, the first available video takes over.
+- **Library** saves favorites, recent themes, independent Omarchy themes and portable palette JSON. Enter a name before saving. Import expects the full file path. Loading a palette locks it until you unlock it on Theme. The library retains 30 recent palettes and up to 200 favorites.
+- **Save clip profile** associates style, color adjustments, accent, variation and individual locks with the current video path. Update the profile after editing. When using Blend, the first contributing video identifies the profile.
+
+Turn off **Apply automatically** to preview changes, then use **Apply now**. The main switch pauses syncing and leaves the current theme in place. **Restore original** returns to the saved Omarchy theme and turns off sync. Selecting another theme through Omarchy also pauses syncing. Apply now starts again from that theme.
+
+## How synchronization works
+
+Omachroma reads Motion Wallpaper's public status through local shell IPC. The runtime state file triggers refreshes. Rotation and dynamic modes also check playback every two seconds. No modifications to Motion Wallpaper are required.
+
+| Mode | Desktop behavior |
+| --- | --- |
+| Static | Sample up to 16 frames, then apply a full theme when the palette changes. |
+| Scene | Check sampled accents every two seconds. Ignore small changes and optionally fade between distinct accents. |
+| Live | Interpolate the sampled timeline and check for an accent change every 850 ms. |
+
+Scene and Live update only shell accents and active Hyprland borders between full theme changes. They use up to 96 samples. Motion Wallpaper 0.4.1 reports speed and pause state but no playback timestamp, so timing is estimated from the observed clip change. Joining a clip in progress, seeking, or a shell reload can introduce drift. Videos longer than 90 seconds use approximate keyframe seeks. The focused-monitor option follows focus for the shared shell and active border. Hyprland has one global active border.
+
+Choose Adaptive, AMOLED, Dark, Light, Vibrant, Pastel, Monochrome, Accent only or Cinematic. Accent only starts from the saved original palette. App coverage follows Omarchy's native templates and installed integrations. Some apps require a reload. Exclusions preserve the current component config where available. Apps that directly consume the shared palette may change after restarting. Browser integration is off by default. Browser policy and boot splash updates require existing passwordless Omarchy grants. No permissions are installed.
+
+## CLI
+
+The CLI prints JSON. Use a JSON value for booleans, numbers, arrays and color locks.
+
+```sh
+omachroma status
+omachroma set style cinematic
+omachroma set sync scene
+omachroma set accent '#54bde0'
+omachroma set locks '{"background":"#000000"}'
+omachroma set accent auto
+omachroma set locks '{}'
+omachroma profile
+omachroma favorite "Blue hour"
+omachroma share "Blue hour"
+omachroma export "Blue hour"
+omachroma restore
+```
+
+Use `omachroma --help` for the other commands. `omarchy-shell omachroma status` reports runtime activity and estimated playheads. `omarchy-shell omachroma refresh` requests a synchronization pass.
+
+## Installation on another Omarchy desktop
+
+Requires Omarchy 4 with Quickshell, nosignal.motion-wallpaper with the status IPC, Python 3.11+, FFmpeg, FFprobe and wl-copy. The Python code uses only the standard library. From the plugin directory installed at `~/.config/omarchy/plugins/madn.omachroma`, run the following commands. Enabling starts automatic theming when a clip is playing.
+
+```sh
+omarchy plugin validate .
+mkdir -p ~/.local/bin
+ln -s "$PWD/scripts/omachroma" ~/.local/bin/omachroma
+omarchy-shell shell rescanPlugins
+omarchy plugin enable madn.omachroma --section centerEnd --after nosignal.motion-wallpaper
+```
+
+If Motion Wallpaper is in another bar section, substitute its section. To remove the integration, first run `omachroma restore`, then `omarchy plugin disable madn.omachroma`. Remove the CLI symlink before removing the plugin directory.
+
+## Files and recovery
+
+| Location | Contents |
+| --- | --- |
+| ~/.config/omachroma/ | Preferences and clip profiles |
+| ~/.config/omarchy/themes/omachroma/ | Managed theme. Export a copy for hand editing. |
+| ~/.cache/omachroma/ | Rebuildable swatches, sampled timelines and previews |
+| ~/.local/state/omachroma/ | Original theme record, recent palettes and synchronization state |
+| ~/.local/share/omachroma/ | Favorites and exported JSON under exports/ |
+
+The original theme stays in its own directory. Omachroma refuses to overwrite an unmanaged or manually edited theme. A failed extraction leaves the last applied theme in place. If the panel cannot start, use `~/.config/omarchy/plugins/madn.omachroma/scripts/omachroma restore`. For manual recovery, disable the plugin and use Omarchy's picker to select the name recorded in `~/.local/state/omachroma/original-theme.json`.
+
+Run `python -B -m unittest discover -s tests` from this directory. Native switching tests use a temporary home and headless Omarchy.
