@@ -305,6 +305,24 @@ Item {
         Row {
           width: parent.width
           spacing: panel.gap
+          visible: !!panel.colors.accent
+          Rectangle {
+            width: Style.space(32)
+            height: Style.space(16)
+            anchors.verticalCenter: parent.verticalCenter
+            color: panel.colors.accent || panel.accent
+            border.color: panel.dim
+          }
+          Label { text: strings.t("Theme accent") + "  " + String(panel.colors.accent || "").toUpperCase() }
+          Label {
+            visible: panel.swatches.length > 0 && panel.swatches.every(s => s.slice(1,3) === s.slice(3,5) && s.slice(3,5) === s.slice(5,7))
+            color: panel.dim
+            text: strings.t("Grayscale clip")
+          }
+        }
+        Row {
+          width: parent.width
+          spacing: panel.gap
           Action {
             text: strings.t("Auto accent")
             selected: panel.prefs.accent === "auto"
@@ -570,12 +588,13 @@ Item {
                   spacing: Style.space(4)
                   Label { width: parent.width; text: String(entry.modelData.name || entry.modelData.id).slice(0, 120) }
                   Row {
+                    id: historyStrip
                     width: parent.width
                     Repeater {
                       model: ["background", "accent", "red", "green", "blue", "foreground"]
                       Rectangle {
                         required property string modelData
-                        width: parent.width / 6
+                        width: historyStrip.width / 6
                         height: Style.space(6)
                         color: (entry.modelData.colors || {})[modelData] || panel.dim
                       }

@@ -95,7 +95,7 @@ def validate(k, v):
 
 def scheduled(s, hour):
     if not s["schedule"]:
-        return s
+        return s.copy()
     d, n = s["dayHour"], s["nightHour"]
     if (hour - d) % 24 < (n - d) % 24:
         return dict(s, style="light")
@@ -161,6 +161,8 @@ def run(args):
     initial_theme = theme.current()
     cmd, *arg = args or ["status"]
     s = DEFAULT | read(CFG / "settings.json", {})
+    # Older releases leaked runtime overrides into persistent preferences.
+    s.pop("monitorAccents", None)
     view = read(STATE / "view.json", {})
     screens = read(STATE / "screens.json", None)
     if screens is None:

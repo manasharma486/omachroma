@@ -285,13 +285,17 @@ def palette(swatches, settings, base):
     if not swatches:
         raise ValueError("No usable wallpaper colors")
     style = settings.get("style", "adaptive")
-    variant = int(settings.get("variant", 0)) % len(swatches)
+    # Neutral pixels are common even on vivid clips. Prefer colors that
+    # actually have a hue, while keeping a grayscale source truly neutral.
+    chromatic = [s for s in swatches if _lch(s)[1] >= 0.008]
+    candidates = chromatic or swatches
+    variation = int(settings.get("variant", 0))
+    variant = variation % len(candidates)
     chosen = settings.get("accent", "auto")
     manual = isinstance(chosen, str) and HEX.fullmatch(chosen)
-    seed = chosen if manual else swatches[variant]
-    _, chroma, hue = _lch(seed)
-    if chroma < 0.008:
-        hue = 250
+    seed = chosen if manual else candidates[variant]
+    source_l, chroma, hue = _lch(seed)
+    neutral = chroma < 0.008
 
     def slider(name):
         return 2 * _clip(float(settings.get(name, 50)) / 100) - 1
@@ -310,13 +314,25 @@ def palette(swatches, settings, base):
     bg = 0.956 if light else 0.125 if style == "cinematic" else 0.195
     bg += brightness * 0.064 - direction * strength * 0.044
     tint = min(0.036, chroma * 0.18 + 0.007) * saturation
+    if neutral:
+        saturation = tint = 0
+    # Keep the AMOLED canvas black without stripping the hue from text.
+    ink = min(0.052, chroma * 0.35) * saturation
     if style == "amoled":
         bg = tint = 0
     fg = (0.245 if light else 0.90) + direction * strength * 0.072 + brightness * 0.026
     accent_l = (0.49 if light else 0.77) + brightness * 0.08
     if style == "pastel":
         accent_l += 0.08
-    accent_c = max(0.075, min(0.20, chroma * 1.16)) * saturation
+    if neutral:
+        # Map dark and light samples into separate readable ranges instead
+        # of clipping several dark swatches to the very same contrast floor.
+        accent_l = (0.18 if light else 0.59) + source_l * 0.38 + brightness * 0.055
+    else:
+        accent_l += (source_l - 0.6) * 0.20
+        if len(candidates) == 1:
+            accent_l += (0, 0.10, -0.09)[variation % 3]
+    accent_c = min(0.22, chroma * 1.16) * saturation
     accent = seed if manual else _color(accent_l, accent_c, hue)
     result = {
         "mode": "light" if light else "dark",
@@ -324,11 +340,11 @@ def palette(swatches, settings, base):
         "dark_background": _color(bg - 0.046, tint * 0.8, hue),
         "darker_background": _color(bg - 0.085, tint * 0.6, hue),
         "lighter_background": _color(bg + direction * 0.09, tint + 0.012 * saturation, hue),
-        "foreground": _color(fg, tint * 0.68, hue),
-        "light_foreground": _color(fg + direction * 0.045, tint * 0.45, hue),
-        "bright_foreground": _color(fg + direction * 0.09, tint * 0.3, hue),
-        "dark_foreground": _color(0.53 if light else 0.62, tint, hue),
-        "muted": _color(0.56 if light else 0.61, tint, hue),
+        "foreground": _color(fg, ink, hue),
+        "light_foreground": _color(fg + direction * 0.045, ink * 0.75, hue),
+        "bright_foreground": _color(fg + direction * 0.09, ink * 0.45, hue),
+        "dark_foreground": _color(0.53 if light else 0.62, ink, hue),
+        "muted": _color(0.56 if light else 0.61, ink, hue),
         "selection": _color(
             bg + direction * (0.30 if style == "amoled" else 0.15), 0.058 * saturation, hue
         ),
@@ -337,14 +353,27 @@ def palette(swatches, settings, base):
     for i, (name, angle) in enumerate(
         dict(red=25, green=145, yellow=93, blue=257, magenta=322, cyan=200, orange=55, brown=48).items()
     ):
-        # Keep conventional ANSI meanings while harmonizing with the clip.
-        angle += ((hue - angle + 180) % 360 - 180) * 0.085
+        # Anchor each ANSI role to a nearby source hue where possible.
+        # Preserve enough separation to distinguish command and editor states.
         value = accent_l - (0.12 * direction if name == "brown" else 0)
-        if style == "monochrome":
-            angle, value = hue, accent_l + (i - 3.5) * 0.035
-        result[name] = _color(value, 0.145 * saturation, angle)
+        if style == "monochrome" or neutral:
+            angle, value = hue, accent_l + (i - 3.5) * 0.04
+            role_c = accent_c
+        else:
+            def distance(h):
+                return (h - angle + 180) % 360 - 180
+
+            nearest = min((_lch(s) for s in candidates), key=lambda x: abs(distance(x[2])))
+            delta = distance(nearest[2])
+            value += (nearest[0] - 0.6) * 0.12
+            if abs(delta) <= 48:
+                angle += delta * 0.85
+            else:
+                angle += distance(hue) * 0.26
+            role_c = min(0.18, 0.055 + nearest[1] * 0.65) * saturation
+        result[name] = _color(value, role_c, angle)
         if i < 6:
-            result["bright_" + name] = _color(value + direction * 0.09, 0.165 * saturation, angle)
+            result["bright_" + name] = _color(value + direction * 0.09, role_c * 1.12, angle)
     if style == "accent":
         for name, value in base.items():
             if name == "mode" and value in ("light", "dark"):

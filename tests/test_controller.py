@@ -105,6 +105,16 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(set(c.theme.live.call_args.args[1]["monitorAccents"]), {"DP-1", "DP-2"})
         self.assertEqual(c.frame(self.analyze("red", True), 1.5, True), ["#ee3c00"])
 
+    def test_monitor_color_cannot_override_a_later_palette(self):
+        self.sync(self.a, self.b)
+        c.run(["set", "perMonitor", "true"])
+        self.assertNotIn("monitorAccents", c.read(c.CFG / "settings.json"))
+        stale = dict(c.read(c.CFG / "settings.json"), monitorAccents={"DP-1": "#8eb7e3"})
+        c.save(c.CFG / "settings.json", stale)
+        c.run(["set", "perMonitor", "false"])
+        self.assertNotIn("monitorAccents", c.theme.apply.call_args.args[1])
+        self.assertNotIn("monitorAccents", c.read(c.CFG / "settings.json"))
+
     def test_manual_switch_and_preview(self):
         self.sync(self.a)
         c.theme.current.return_value = "another"

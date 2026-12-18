@@ -64,6 +64,27 @@ class PaletteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             colors.palette(["bad source"], {}, {})
 
+    def test_grayscale_regeneration_does_not_invent_blue(self):
+        samples = ["#585858", "#c8c8c8", "#181818", "#989898", "#e8e8e8", "#383838", "#787878", "#282828"]
+        accents = set()
+        for index in range(len(samples)):
+            palette = colors.palette(samples, {"style": "amoled", "variant": index}, {})
+            accents.add(palette["accent"])
+            for role, value in palette.items():
+                if role != "mode":
+                    self.assertEqual(len(set(bytes.fromhex(value[1:]))), 1, role)
+        self.assertEqual(len(accents), len(samples))
+
+    def test_chromatic_swatches_take_priority_and_tint_amoled(self):
+        settings = {"style": "amoled", "variant": 1}
+        red = colors.palette(["#777777", "#aaaaaa", "#bf1010"], settings, {})
+        green = colors.palette(["#777777", "#aaaaaa", "#10bf10"], settings, {})
+        for key in ("accent", "selection", "foreground", "blue"):
+            self.assertNotEqual(red[key], green[key])
+        self.assertGreater(int(red["accent"][1:3],16),int(red["accent"][5:],16))
+        manual = colors.palette(["#444444"], dict(settings, accent="#ffaa00"), {})
+        self.assertEqual(manual["accent"], "#ffaa00")
+
     def test_blend(self):
         self.assertEqual(colors.mix(self.samples), colors.mix(self.samples[::-1]))
         self.assertNotIn(colors.mix(self.samples), self.samples)
