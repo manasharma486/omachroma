@@ -14,6 +14,8 @@ Item {
   readonly property string cli: decodeURIComponent(String(Qt.resolvedUrl("scripts/omachroma")).replace(/^file:\/\//, ""))
   property bool fullscreen: false
   property int revision: 0
+  property int probes: 0
+  property int workers: 0
   property var prefs: ({})
   property bool dirty: false
   property string operation: ""
@@ -27,7 +29,7 @@ Item {
   readonly property string focused: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
   onSnapshotChanged: settle.restart()
   onFocusedChanged: if (active && prefs.perMonitor) focusDelay.restart()
-  onSuspendedChanged: if (!suspended) settle.restart()
+  onSuspendedChanged: if (!suspended && prefs.sync !== "static") { probeDelay.restart(); settle.restart() }
   Component.onCompleted: probeDelay.restart()
   FileView {
     path: root.home + "/.local/state/motion-wallpaper/state.json"
@@ -49,9 +51,13 @@ Item {
   }
   Timer { id: probeDelay; interval: 350; onTriggered: probe.running = true }
   Timer {
-    interval: 2000
+    // Rotation isn't written to state.json. Check playback less often when
+    // only tracking pause/speed, and stop while power saving is active.
+    interval: root.rows.some(x => x.rotationActive) ? 2500 : 5000
     repeat: true
-    running: root.prefs.enabled === true && (root.rows.some(x => x.rotationActive) || (root.prefs.sync !== "static" && !root.prefs.locked && root.prefs.auto))
+    running: root.prefs.enabled === true && !root.suspended &&
+             (root.rows.some(x => x.rotationActive) ||
+              (root.active && root.prefs.sync !== "static"))
     onTriggered: if (!probe.running) probe.running = true
   }
   Process {
@@ -59,6 +65,7 @@ Item {
     command: ["omarchy-shell", "motion-wallpaper", "status"]
     stdout: StdioCollector { id: response }
     onExited: (code, status) => {
+      root.probes++
       try {
         if (code || response.text.length > 262144) throw Error("Motion Wallpaper is unavailable")
         const data = JSON.parse(response.text)
@@ -98,7 +105,7 @@ Item {
     preload: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: if (root.prefs.active && text().trim() !== "omachroma") settle.restart()
+    onLoaded: if (root.prefs.applied && text().trim() !== "omachroma") settle.restart()
   }
   Timer {
     id: settle
@@ -121,6 +128,7 @@ Item {
     }
   }
   function launch(op, arg) {
+    workers++
     operation = op
     worker.command = [cli, op, arg]
     worker.running = true
@@ -131,6 +139,7 @@ Item {
     stderr: StdioCollector { id: errors }
     onExited: (code, status) => {
       if (code) {
+        root.previousAccent = null
         root.lastError = (output.text || errors.text).slice(0, 400)
         console.warn("Omachroma", root.lastError)
       } else root.lastError = ""
@@ -157,15 +166,35 @@ Item {
     }
     return result
   }
+  property var previousAccent: null
+  onPrefsChanged: previousAccent = null
   function tick() {
-    if (!worker.running && !settle.running && active && !suspended)
-      launch("tick", JSON.stringify(positions()))
+    if (worker.running || settle.running || !active || suspended) return
+    const pos = positions()
+    const timeline = prefs.timeline
+    if (timeline && timeline.accents.length && timeline.duration > 0) {
+      const colors = timeline.accents
+      const t = ((pos[timeline.screen] || 0) % timeline.duration) * colors.length / timeline.duration
+      const i = Math.floor(t)
+      const a = colors[i % colors.length], b = colors[(i + 1) % colors.length]
+      const weight = prefs.sync === "live" ? t - i : 0
+      const next = [1, 3, 5].map(offset => {
+        const x = parseInt(a.slice(offset, offset+2), 16)
+        return x + (parseInt(b.slice(offset, offset+2), 16) - x) * weight
+      })
+      if (previousAccent) {
+        const distance = next.reduce((sum, x, k) => sum + Math.abs(x - previousAccent[k]), 0)
+        if (distance < (prefs.sync === "scene" ? 52 : 9)) return
+      }
+      previousAccent = next
+    }
+    launch("tick", JSON.stringify(pos))
   }
   Timer { id: focusDelay; interval: 150; onTriggered: root.tick() }
   Timer {
     running: root.dynamic
     repeat: true
-    interval: root.prefs.sync === "live" ? 850 : 2000
+    interval: root.prefs.sync === "live" ? 1000 : 2000
     onTriggered: root.tick()
   }
   IpcHandler {
@@ -173,7 +202,7 @@ Item {
     function refresh(): void { settle.restart() }
     function status(): string {
       return JSON.stringify({active:!!root.active, dynamic:!!root.dynamic, suspended:root.suspended,
-        screens:JSON.parse(root.snapshot), positions:root.positions(), error:root.lastError})
+        probes:root.probes, workers:root.workers, screens:JSON.parse(root.snapshot), positions:root.positions(), error:root.lastError})
     }
   }
 }

@@ -40,7 +40,7 @@ Item {
     ["shell", strings.t("Shell")], ["hyprland", "Hyprland"], ["terminal", strings.t("Terminals")],
     ["btop", "btop"], ["neovim", "Neovim"], ["vscode", "VS Code"], ["obsidian", "Obsidian"],
     ["browser", strings.t("Browser")], ["qt", "Qt"], ["keyboard", strings.t("Keyboard")],
-    ["helix", "Helix"], ["gtk", "GTK"], ["icons", strings.t("Icons")], ["splash", strings.t("Boot splash")]
+    ["helix", "Helix"], ["gtk", "GTK"], ["icons", strings.t("Icons")], ["splash", strings.t("Boot splash")], ["fastfetch", "Fastfetch"]
   ]
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   function navigate(dx, dy) {

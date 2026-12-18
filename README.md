@@ -14,17 +14,23 @@ Turn off **Apply automatically** to preview changes, then use **Apply now**. The
 
 ## How synchronization works
 
-Omachroma reads Motion Wallpaper's public status through local shell IPC. The runtime state file triggers refreshes. Rotation and dynamic modes also check playback every two seconds. No modifications to Motion Wallpaper are required.
+Omachroma reads Motion Wallpaper's public status through local shell IPC. The runtime state file triggers refreshes. Rotation checks playback every 2.5 seconds. Dynamic modes check playback state every five seconds. Static mode without rotation or a schedule uses event notifications and no recurring polling. No modifications to Motion Wallpaper are required.
 
 | Mode | Desktop behavior |
 | --- | --- |
 | Static | Sample up to 16 frames, then apply a full theme when the palette changes. |
 | Scene | Check sampled accents every two seconds. Ignore small changes and optionally fade between distinct accents. |
-| Live | Interpolate the sampled timeline and check for an accent change every 850 ms. |
+| Live | Interpolate the sampled timeline and check for an accent change every second. |
 
 Scene and Live update only shell accents and active Hyprland borders between full theme changes. They use up to 96 samples. Motion Wallpaper 0.4.1 reports speed and pause state but no playback timestamp, so timing is estimated from the observed clip change. Joining a clip in progress, seeking, or a shell reload can introduce drift. Videos longer than 90 seconds use approximate keyframe seeks. The focused-monitor option follows focus for the shared shell and active border. Hyprland has one global active border.
 
 Choose Adaptive, AMOLED, Dark, Light, Vibrant, Pastel, Monochrome, Accent only or Cinematic. Accent only starts from the saved original palette. App coverage follows Omarchy's native templates and installed integrations. Some apps require a reload. Exclusions preserve the current component config where available. Apps that directly consume the shared palette may change after restarting. Browser integration is off by default. Browser policy and boot splash updates require existing passwordless Omarchy grants. No permissions are installed.
+
+## Fastfetch and resource use
+
+Fastfetch uses the Omarchy system layout with the current palette baked into a local config. The logo and hardware keys use the accent, software and uptime labels use the theme blue and magenta, and the dots show the applied palette. Run `ff` or `fastfetch` again to see changes. Previously printed terminal output stays as it was. There is no per-terminal Omachroma script or background daemon. The integration creates a managed symlink at `~/.config/fastfetch/config.jsonc` only when a personal config is absent. Turning off Fastfetch in Sync, restoring, or switching themes removes only this link.
+
+For the lowest overhead, leave Static selected. A new clip uses low-priority FFmpeg with one decoding thread, one filter thread and one output thread. Cached palettes skip decoding. Dynamic modes precompute accent samples on single-source setups and skip worker launches for small changes. With power saving enabled, dynamic updates pause in the power-saver profile. The runtime status includes cumulative probe and worker counts since the service loaded.
 
 ## CLI
 

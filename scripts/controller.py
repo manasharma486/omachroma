@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 import colors
+import fastfetch_theme
 import theme
 
 HOME = Path.home()
@@ -42,7 +43,7 @@ DEFAULT = dict(
     variant=0,
 )
 PROFILE = "style saturation brightness contrast temperature accent locks variant".split()
-APPS = "splash shell hyprland terminal btop neovim vscode obsidian browser qt keyboard helix gtk icons".split()
+APPS = "fastfetch splash shell hyprland terminal btop neovim vscode obsidian browser qt keyboard helix gtk icons".split()
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,55}")
 ROLES = set(
@@ -161,17 +162,16 @@ def run(args):
     cmd, *arg = args or ["status"]
     s = DEFAULT | read(CFG / "settings.json", {})
     view = read(STATE / "view.json", {})
-    profiles = read(CFG / "profiles.json", {})
-    favorites = read(DATA / "favorites.json", [])
-    history = read(STATE / "history.json", [])
     screens = read(STATE / "screens.json", None)
     if screens is None:
         m = read(MOTION, {})
         screens = [dict(name="default", video=m.get("videoPath", "") if m.get("enabled") else "")]
     message = ""
     if cmd == "sync":
-        screens = json.loads(arg[0])
-        save(STATE / "screens.json", screens)
+        incoming = json.loads(arg[0])
+        if incoming != screens or not (STATE / "screens.json").exists():
+            save(STATE / "screens.json", incoming)
+        screens = incoming
     if cmd == "set":
         key, value = arg
         try:
@@ -259,6 +259,9 @@ def run(args):
             theme.live(palette, effective)
             save(STATE / "last-live.json", marker)
         return {}
+    profiles = read(CFG / "profiles.json", {})
+    favorites = read(DATA / "favorites.json", [])
+    history = read(STATE / "history.json", [])
     if (
         cmd in ("sync", "set", "apply", "regenerate")
         and video != view.get("profileVideo", view.get("video"))
@@ -370,7 +373,9 @@ def run(args):
             raise ValueError("Select a motion wallpaper first")
         if should_apply and view.get("colors"):
             p = view["colors"]
-            signature = [p, s["excluded"], effective.get("monitorAccents"), s["sync"], s["locked"]]
+            # Fastfetch has its own generated config and requires no desktop retint.
+            components = [app for app in s["excluded"] if app != "fastfetch"]
+            signature = [p, components, effective.get("monitorAccents"), s["sync"], s["locked"]]
             if cmd == "apply" or signature != view.get("signature") or not view.get("applied"):
                 if theme.current() != initial_theme:
                     raise RuntimeError("Theme changed while sampling. Sync cancelled.")
@@ -385,15 +390,49 @@ def run(args):
         elif view.get("applied") and (STATE / "last-live.json").exists():
             theme.reset_live(s)
         (STATE / "last-live.json").unlink(missing_ok=True)
+    if cmd in ("pause", "restore") or (cmd == "set" and "fastfetch" in s["excluded"]):
+        fastfetch_theme.sync(HOME, STATE, None)
+    elif cmd in ("sync", "apply", "set", "regenerate", "load", "import") and view.get("applied"):
+        applied = view.get("signature", [None])[0]
+        if applied and "fastfetch" not in s["excluded"]:
+            note = fastfetch_theme.sync(HOME, STATE, applied)
+            if note:
+                message = note
     if cmd != "status":
         if cmd == "set" and arg[0] in PROFILE and video not in profiles:
             save(CFG / "global.json", {k: s[k] for k in PROFILE})
         view.update(error="", message=message)
-        save(STATE / "view.json", view)
+        if view != read(STATE / "view.json", {}):
+            save(STATE / "view.json", view)
         if s != read(CFG / "settings.json", {}):
             save(CFG / "settings.json", s)
         if cmd in ("sync", "set", "apply", "restore", "pause", "regenerate", "load", "import"):
-            save(STATE / "control.json", dict(s, active=bool(view.get("applied") and video)))
+            control = dict(
+                s, applied=bool(view.get("applied")), active=bool(view.get("applied") and video)
+            )
+            if (
+                control["active"]
+                and s["enabled"]
+                and s["auto"]
+                and not s["locked"]
+                and s["sync"] != "static"
+                and len(selected) == 1
+                and not s["perMonitor"]
+                and video in tracks
+            ):
+                # Precompute accent changes once. Quickshell can skip launching
+                # workers across quiet scenes or entirely fixed palettes.
+                track = tracks[video]
+                control["timeline"] = {
+                    "screen": next(iter(selected)),
+                    "duration": track["duration"],
+                    "accents": [
+                        colors.palette(scene["swatches"], effective, base)["accent"]
+                        for scene in track["scenes"]
+                    ],
+                }
+            if control != read(STATE / "control.json", {}):
+                save(STATE / "control.json", control)
     return {
         **{k: v for k, v in view.items() if k != "signature"},
         "settings": s,

@@ -18,7 +18,12 @@ class ControllerTest(unittest.TestCase):
         root = Path(tmp.name)
         for mock in (
             patch.multiple(
-                c, CFG=root / "cfg", STATE=root / "state", DATA=root / "data", MOTION=root / "motion"
+                c,
+                HOME=root,
+                CFG=root / "cfg",
+                STATE=root / "state",
+                DATA=root / "data",
+                MOTION=root / "motion",
             ),
             patch.object(c.theme, "current", return_value="omachroma"),
             patch.object(c.theme, "base", return_value={}),
@@ -55,6 +60,21 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(c.run(["status"])["colors"], first["colors"])
         self.assertFalse(c.run(["restore"])["settings"]["enabled"])
         c.theme.restore.assert_called_once()
+
+    def test_lightweight_sync(self):
+        self.sync(self.a)
+        c.run(["set", "excluded", '["browser","fastfetch"]'])
+        c.theme.apply.assert_called_once()
+        self.assertFalse((c.HOME / ".config/fastfetch/config.jsonc").exists())
+        c.run(["set", "sync", "live"])
+        control = c.read(c.STATE / "control.json")
+        self.assertEqual(len(control["timeline"]["accents"]), 2)
+        self.assertEqual(control["timeline"]["screen"], "DP-1")
+        before = (c.STATE / "control.json").stat().st_mtime_ns
+        self.sync(self.a)
+        self.assertEqual((c.STATE / "control.json").stat().st_mtime_ns, before)
+        c.run(["set", "sync", "static"])
+        self.assertNotIn("timeline", c.read(c.STATE / "control.json"))
 
     def test_library(self):
         self.sync(self.a)

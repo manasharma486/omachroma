@@ -130,12 +130,17 @@ def _swatches(histogram):
 def _ffmpeg(path, args, output):
     return subprocess.run(
         [
+            "nice",
+            "-n",
+            "10",
             "ffmpeg",
             "-nostdin",
             "-v",
             "error",
             "-threads",
-            "3",
+            "1",
+            "-filter_threads",
+            "1",
             "-protocol_whitelist",
             "file,pipe",
             *args,
@@ -146,6 +151,8 @@ def _ffmpeg(path, args, output):
             "-an",
             "-sn",
             "-dn",
+            "-threads",
+            "1",
             *output,
             "pipe:1",
         ],
@@ -176,7 +183,7 @@ def _frames(path, duration, timeline):
     raw = b""
     if not timeline:
         raw = _ffmpeg(path, ["-skip_frame", "nokey"], opts)
-    if len(raw) < frame_size * 10:
+    if len(raw) < frame_size * 4:
         raw = _ffmpeg(path, ["-skip_loop_filter", "all"], opts)
     for i in range(len(raw) // frame_size):
         yield i * interval, raw[i * frame_size : (i + 1) * frame_size]
